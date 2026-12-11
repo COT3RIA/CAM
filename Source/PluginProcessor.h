@@ -41,6 +41,7 @@ public:
     juce::String cameraName;
     int lensIndex = 1;
     bool mirror = false;
+    int theme = 6;             // тема оформления 0..6 (см. Themes.h), по умолчанию "Мягкая студия: тёмная"
     int lookIndex = 0;         // цветовой фильтр (см. looks::Look)
     bool vignette = false;
     bool grain = false;

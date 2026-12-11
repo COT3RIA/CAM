@@ -225,6 +225,9 @@ namespace
 WebcamAudioProcessorEditor::WebcamAudioProcessorEditor (WebcamAudioProcessor& p)
     : AudioProcessorEditor (&p), proc (p)
 {
+    look.load (proc.theme);
+    setLookAndFeel (&look);
+
     addAndMakeVisible (topBar);
     topBar.addAndMakeVisible (cameraBox);
     topBar.addAndMakeVisible (lensBox);
@@ -242,18 +245,24 @@ WebcamAudioProcessorEditor::WebcamAudioProcessorEditor (WebcamAudioProcessor& p)
     topBar.addAndMakeVisible (syncButton);
     topBar.addAndMakeVisible (projectEdit);
     topBar.addAndMakeVisible (indicatorsButton);
+    topBar.addAndMakeVisible (themeBox);
     topBar.addAndMakeVisible (langButton);
 
-    offsetSlider.setSliderStyle (juce::Slider::IncDecButtons);
+    // Горизонтальный ползунок с полем справа: так его рисуют темы. Медленное движение мыши даёт точную подстройку,
+    // двойной щелчок сбрасывает в 0, точное значение можно ввести в поле.
+    offsetSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     offsetSlider.setRange (-2000.0, 2000.0, 5.0);
-    offsetSlider.setIncDecButtonsMode (juce::Slider::incDecButtonsDraggable_Horizontal);
-    offsetSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 64, 28);
+    offsetSlider.setVelocityBasedMode (true);
+    offsetSlider.setDoubleClickReturnValue (true, 0.0);
+    offsetSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 66, 24);
     offsetSlider.setValue (proc.audioOffsetMs, juce::dontSendNotification);
 
     projectEdit.setMultiLine (false);
     projectEdit.setReturnKeyStartsNewLine (false);
     projectEdit.setText (proc.projectName, false);
     projectEdit.setInputRestrictions (60);
+
+    recordButton.setName ("record"); // тема рисует главную кнопку записи по этому имени
 
     styleControls();
 
@@ -364,6 +373,16 @@ WebcamAudioProcessorEditor::WebcamAudioProcessorEditor (WebcamAudioProcessor& p)
     };
 
     recordButton.onClick = [this] { toggleRecording(); };
+
+    themeBox.onChange = [this]
+    {
+        proc.theme = juce::jlimit (0, 6, themeBox.getSelectedId() - 1);
+        look.load (proc.theme);
+        applyThemeColours();
+        sendLookAndFeelChange();
+        topBar.repaint();
+        repaint();
+    };
     indicatorsButton.onClick = [this] { showIndicatorsMenu(); };
 
     folderButton.onClick = []
@@ -393,52 +412,33 @@ WebcamAudioProcessorEditor::~WebcamAudioProcessorEditor()
 {
     stopTimer();
     closeCamera();
+    setLookAndFeel (nullptr);
 }
 
 //==============================================================================
+// Кнопки, списки, галочки и ползунок рисует тема (ThemeLook). Здесь остаётся только то, что тема не рисует.
 void WebcamAudioProcessorEditor::styleControls()
 {
-    for (auto* box : { &cameraBox, &lensBox, &lookBox, &audioBox, &micBox, &modeBox })
-    {
-        box->setColour (juce::ComboBox::backgroundColourId, kControlBg);
-        box->setColour (juce::ComboBox::outlineColourId, kControlLine);
-        box->setColour (juce::ComboBox::textColourId, juce::Colours::white);
-        box->setColour (juce::ComboBox::arrowColourId, juce::Colours::white);
-    }
-
-    for (auto* button : { &recordButton, &folderButton, &indicatorsButton, &langButton })
-    {
-        button->setColour (juce::TextButton::buttonColourId, kControlBg);
-        button->setColour (juce::TextButton::buttonOnColourId, kControlBg);
-        button->setColour (juce::TextButton::textColourOffId, juce::Colours::white);
-        button->setColour (juce::TextButton::textColourOnId, juce::Colours::white);
-    }
-
-    for (auto* toggle : { &mirrorButton, &vignetteButton, &grainButton, &syncButton })
-    {
-        toggle->setColour (juce::ToggleButton::textColourId, juce::Colours::white);
-        toggle->setColour (juce::ToggleButton::tickColourId, juce::Colours::white);
-        toggle->setColour (juce::ToggleButton::tickDisabledColourId, juce::Colours::grey);
-    }
-
-    offsetLabel.setColour (juce::Label::textColourId, juce::Colours::white);
     offsetLabel.setJustificationType (juce::Justification::centredRight);
-    offsetLabel.setFont (juce::FontOptions (13.0f));
+    applyThemeColours();
+}
 
-    offsetSlider.setColour (juce::Slider::textBoxTextColourId, juce::Colours::white);
-    offsetSlider.setColour (juce::Slider::textBoxBackgroundColourId, kControlBg);
-    offsetSlider.setColour (juce::Slider::textBoxOutlineColourId, kControlLine);
-    offsetSlider.setColour (juce::Slider::textBoxHighlightColourId, juce::Colour (0xff3a6ea5));
-    offsetSlider.setColour (juce::Slider::backgroundColourId, kControlBg);
-    offsetSlider.setColour (juce::Slider::thumbColourId, juce::Colours::white);
-    offsetSlider.setColour (juce::Slider::trackColourId, juce::Colours::white);
+// Цвета поля названия проекта (его тема не рисует): под светлую тему светлое поле, под тёмные и PNG-темы тёмное
+void WebcamAudioProcessorEditor::applyThemeColours()
+{
+    const bool lightText = look.text.getBrightness() > 0.5f;
+    const auto text = look.text;
 
-    projectEdit.setColour (juce::TextEditor::backgroundColourId, kControlBg);
-    projectEdit.setColour (juce::TextEditor::textColourId, juce::Colours::white);
+    projectEdit.setColour (juce::TextEditor::backgroundColourId, lightText ? kControlBg : juce::Colour (0xffe6e6e8));
+    projectEdit.setColour (juce::TextEditor::textColourId, text);
     projectEdit.setColour (juce::TextEditor::outlineColourId, kControlLine);
-    projectEdit.setColour (juce::TextEditor::focusedOutlineColourId, juce::Colour (0x99ffffff));
-    projectEdit.setColour (juce::TextEditor::highlightColourId, juce::Colour (0xff3a6ea5));
-    projectEdit.setColour (juce::CaretComponent::caretColourId, juce::Colours::white);
+    projectEdit.setColour (juce::TextEditor::focusedOutlineColourId, look.accent);
+    projectEdit.setColour (juce::TextEditor::highlightColourId, look.accent.withAlpha (0.45f));
+    projectEdit.setColour (juce::TextEditor::highlightedTextColourId, text);
+    projectEdit.setColour (juce::CaretComponent::caretColourId, text);
+    projectEdit.applyFontToAllText (look.font());
+    projectEdit.setTextToShowWhenEmpty (tr (loc::Text::projectHint), text.withAlpha (0.55f));
+    projectEdit.repaint();
 }
 
 void WebcamAudioProcessorEditor::populateMicBox()
@@ -474,7 +474,11 @@ void WebcamAudioProcessorEditor::applyLanguage()
     indicatorsButton.setButtonText (tr (loc::Text::indicators));
     offsetLabel.setText (tr (loc::Text::offsetLabel), juce::dontSendNotification);
     offsetSlider.setTextValueSuffix (" " + tr (loc::Text::msUnit));
-    projectEdit.setTextToShowWhenEmpty (tr (loc::Text::projectHint), juce::Colour (0x99ffffff));
+    projectEdit.setTextToShowWhenEmpty (tr (loc::Text::projectHint), look.text.withAlpha (0.55f));
+
+    themeBox.clear (juce::dontSendNotification);
+    themeBox.addItemList (ThemeLook::names (proc.language), 1);
+    themeBox.setSelectedId (juce::jlimit (0, 6, proc.theme) + 1, juce::dontSendNotification);
 
     audioBox.clear (juce::dontSendNotification);
     audioBox.addItem (tr (loc::Text::audioOff), 1);
@@ -554,7 +558,7 @@ void WebcamAudioProcessorEditor::updateOverlay()
 
     const bool hovered = isMouseOver (true)
                           || cameraBox.isPopupActive() || lensBox.isPopupActive()
-                          || micBox.isPopupActive() || modeBox.isPopupActive() || audioBox.isPopupActive() || lookBox.isPopupActive()
+                          || micBox.isPopupActive() || modeBox.isPopupActive() || audioBox.isPopupActive() || lookBox.isPopupActive() || themeBox.isPopupActive()
                           || projectEdit.hasKeyboardFocus (true) || indicatorsMenuOpen;
 
     if (hovered)
@@ -777,9 +781,9 @@ void WebcamAudioProcessorEditor::timerCallback()
 // (запись камеры в WMV/MOV идёт мимо плагина и фильтров не получает).
 juce::Image WebcamAudioProcessorEditor::applyLook (const juce::Image& source)
 {
-    const auto look = (looks::Look) juce::jlimit (0, 6, proc.lookIndex);
+    const auto lookKind = (looks::Look) juce::jlimit (0, 6, proc.lookIndex);
 
-    if (! source.isValid() || (look == looks::Look::none && ! proc.vignette && ! proc.grain))
+    if (! source.isValid() || (lookKind == looks::Look::none && ! proc.vignette && ! proc.grain))
         return source;
 
     juce::Image out = source.convertedToFormat (juce::Image::ARGB);
@@ -797,7 +801,7 @@ juce::Image WebcamAudioProcessorEditor::applyLook (const juce::Image& source)
        #endif
 
         looks::process (data.data, data.width, data.height, data.lineStride, data.pixelStride,
-                        offsets, look, proc.vignette, proc.grain, ++lookFrameCounter);
+                        offsets, lookKind, proc.vignette, proc.grain, ++lookFrameCounter);
     }
 
     return out;
@@ -1009,8 +1013,7 @@ void WebcamAudioProcessorEditor::startRecording (bool byTransport)
     hostWarned = false;
     recordStartMs = juce::Time::getMillisecondCounter();
     recordButton.setButtonText (tr (loc::Text::stop));
-    recordButton.setColour (juce::TextButton::buttonColourId, kRecordingBg);
-    recordButton.setColour (juce::TextButton::buttonOnColourId, kRecordingBg);
+    recordButton.setToggleState (true, juce::dontSendNotification); // тема рисует состояние "идёт запись"
     updateControlsEnabled();
     setStatus (loc::Text::recording, recordingInfo);
 }
@@ -1032,8 +1035,7 @@ void WebcamAudioProcessorEditor::stopRecordingInternal()
     recordedByTransport = false;
 
     recordButton.setButtonText (tr (loc::Text::record));
-    recordButton.setColour (juce::TextButton::buttonColourId, kControlBg);
-    recordButton.setColour (juce::TextButton::buttonOnColourId, kControlBg);
+    recordButton.setToggleState (false, juce::dontSendNotification);
     updateControlsEnabled();
     repaint();
 }
@@ -1383,18 +1385,19 @@ void WebcamAudioProcessorEditor::resized()
     items.push_back ({ &lookBox,      130,         false });
     items.push_back ({ &vignetteButton, 96,        false });
     items.push_back ({ &grainButton,  80,          false });
-    items.push_back ({ &recordButton, 90,          false });
+    items.push_back ({ &recordButton, 104,         false });
     items.push_back ({ &folderButton, 100,         false });
     items.push_back ({ &audioBox,     170,         false });
 
     if (source == 1) items.push_back ({ &micBox,       flexibleMin, true  });
     if (source != 0) items.push_back ({ &modeBox,      190,         false });
     if (source == 2) items.push_back ({ &offsetLabel,  92,          false });
-    if (source == 2) items.push_back ({ &offsetSlider, 130,         false });
+    if (source == 2) items.push_back ({ &offsetSlider, 190,         false });
 
     items.push_back ({ &syncButton,   160,         false });
     items.push_back ({ &projectEdit,  flexibleMin, true  });
     items.push_back ({ &indicatorsButton, 110,     false });
+    items.push_back ({ &themeBox,     170,         false });
     items.push_back ({ &langButton,   130,         false });
 
     const int numItems = (int) items.size();

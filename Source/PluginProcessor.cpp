@@ -78,6 +78,7 @@ void WebcamAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("camera", cameraName);
     xml.setAttribute ("lens", lensIndex);
     xml.setAttribute ("mirror", mirror);
+    xml.setAttribute ("theme", theme);
     xml.setAttribute ("look", lookIndex);
     xml.setAttribute ("vignette", vignette);
     xml.setAttribute ("grain", grain);
@@ -101,6 +102,7 @@ void WebcamAudioProcessor::setStateInformation (const void* data, int sizeInByte
             cameraName  = xml->getStringAttribute ("camera");
             lensIndex   = juce::jlimit (0, 99, xml->getIntAttribute ("lens", 1));
             mirror      = xml->getBoolAttribute ("mirror", false);
+            theme       = juce::jlimit (0, 6, xml->getIntAttribute ("theme", 6));
             lookIndex   = juce::jlimit (0, 6, xml->getIntAttribute ("look", 0));
             vignette    = xml->getBoolAttribute ("vignette", false);
             grain       = xml->getBoolAttribute ("grain", false);

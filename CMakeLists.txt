@@ -43,6 +43,9 @@ juce_add_plugin(WebcamVST
     MICROPHONE_PERMISSION_TEXT "CAM needs access to the microphone to record audio with the video."
 )
 
+# Картинки тем оформления вшиваются в плагин одним архивом (BinaryData.h)
+juce_add_binary_data(WebcamVSTAssets SOURCES assets/themes.zip)
+
 target_sources(WebcamVST PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginProcessor.h
@@ -58,6 +61,7 @@ target_sources(WebcamVST PRIVATE
     Source/FileNaming.h
     Source/AudioAligner.h
     Source/Looks.h
+    Source/Themes.h
 )
 
 target_compile_definitions(WebcamVST PUBLIC
@@ -75,6 +79,7 @@ target_compile_options(WebcamVST PRIVATE
 
 target_link_libraries(WebcamVST
     PRIVATE
+        WebcamVSTAssets
         juce::juce_audio_utils
         juce::juce_audio_devices
         juce::juce_video

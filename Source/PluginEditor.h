@@ -2,6 +2,7 @@
 
 #include "PluginProcessor.h"
 #include "Looks.h"
+#include "Themes.h"
 #include "Recorder.h"
 #include "Strings.h"
 #include <juce_video/juce_video.h>
@@ -23,14 +24,27 @@ private:
     // Полупрозрачная панель, которая лежит поверх видео
     struct OverlayPanel : public juce::Component
     {
+        explicit OverlayPanel (ThemeLook& l) : theme (l) {}
+
         void paint (juce::Graphics& g) override
         {
             const auto b = getLocalBounds().toFloat();
+
+            // Векторные темы рисуют свою полупрозрачную панель. PNG-темы рассчитаны на узкую вертикальную панель,
+            // для горизонтальной полосы поверх видео у них остаётся тёмная полупрозрачная подложка.
+            if (theme.isSoft())
+            {
+                theme.drawPanel (g, b, 0.82f, 12.0f);
+                return;
+            }
+
             g.setColour (juce::Colour (0x73000000));
             g.fillRoundedRectangle (b, 10.0f);
             g.setColour (juce::Colour (0x1fffffff));
             g.drawRoundedRectangle (b.reduced (0.5f), 10.0f, 1.0f);
         }
+
+        ThemeLook& theme;
     };
 
     // Как именно идёт текущая запись
@@ -74,6 +88,7 @@ private:
     juce::String tr (loc::Text text) const { return loc::get (proc.language, text); }
 
     void styleControls();
+    void applyThemeColours();
     void populateMicBox();
     void applyLanguage();
     void updateControlsEnabled();
@@ -91,8 +106,9 @@ private:
 
     juce::StringArray cameraNames, micNames;
 
-    OverlayPanel topBar;
-    juce::ComboBox cameraBox, lensBox, lookBox, audioBox, micBox, modeBox;
+    ThemeLook look;   // объявлен раньше всех компонентов: удаляется после них
+    OverlayPanel topBar { look };
+    juce::ComboBox cameraBox, lensBox, lookBox, audioBox, micBox, modeBox, themeBox;
     juce::ToggleButton mirrorButton, vignetteButton, grainButton, syncButton;
     juce::TextButton recordButton, folderButton, langButton, indicatorsButton;
     juce::Label offsetLabel;
