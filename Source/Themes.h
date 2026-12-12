@@ -182,9 +182,16 @@ public:
         draw (g, "dropdown_menu_bg", { 0.0f, 0.0f, (float) width, (float) height });
     }
 
-    void drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool, bool, bool highlighted, bool ticked,
+    void drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator, bool, bool highlighted, bool ticked,
                             bool, const juce::String& itemText, const juce::String&, const juce::Drawable*, const juce::Colour*) override
     {
+        if (isSeparator)
+        {
+            g.setColour (text.withAlpha (0.22f));
+            g.fillRect (area.reduced (12, 0).withSizeKeepingCentre (area.getWidth() - 24, 1));
+            return;
+        }
+
         if (soft && (highlighted || ticked))
         {
             g.setColour (pal.menuHi);

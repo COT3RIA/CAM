@@ -1184,6 +1184,10 @@ void WebcamAudioProcessorEditor::showIndicatorsMenu()
 
     indicatorsMenuOpen = true;
 
+    // Меню верхнего уровня берёт оформление у самого PopupMenu (у списков это делает ComboBox): без этой строки
+    // оно рисуется стандартным видом JUCE, а не темой
+    menu.setLookAndFeel (&look);
+
     juce::Component::SafePointer<WebcamAudioProcessorEditor> safe (this);
 
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&indicatorsButton),
