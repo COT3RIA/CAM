@@ -56,21 +56,14 @@ namespace
         return juce::jlimit (0.0f, 1.0f, (juce::Decibels::gainToDecibels (peak) + 48.0f) / 48.0f);
     }
 
-    juce::Colour meterColour (float level, bool clipped)
+    void drawLevelBar (juce::Graphics& g, ThemeLook& look, juce::Rectangle<float> r, float level, bool clipped, float alpha)
     {
-        if (clipped)       return juce::Colour (0xffe5484d);
-        if (level > 0.85f) return juce::Colour (0xfff0b429);
-        return juce::Colour (0xff2fbf71);
-    }
-
-    void drawLevelBar (juce::Graphics& g, juce::Rectangle<float> r, float level, bool clipped, float alpha)
-    {
-        g.setColour (juce::Colours::white.withAlpha (0.18f * alpha));
+        g.setColour (look.meterTrack().withMultipliedAlpha (alpha));
         g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
 
         if (level > 0.003f)
         {
-            g.setColour (meterColour (level, clipped).withAlpha (alpha));
+            g.setColour (look.meterColour (level, clipped).withMultipliedAlpha (alpha));
             g.fillRoundedRectangle (r.withWidth (juce::jmax (r.getHeight(), r.getWidth() * level)), r.getHeight() * 0.5f);
         }
     }
@@ -546,6 +539,10 @@ void WebcamAudioProcessorEditor::setStatus (loc::Text id, const juce::String& ar
 {
     statusId = id;
     statusArg = arg;
+
+    // Сообщения "Сохранено" и "Папка для записей" исчезают сами через 3 секунды
+    statusExpireMs = (id == loc::Text::saved || id == loc::Text::folderSet)
+                         ? juce::Time::getMillisecondCounter() + 3000 : 0;
     repaint();
 }
 
@@ -721,6 +718,15 @@ void WebcamAudioProcessorEditor::timerCallback()
     pollTransport();
     updateLevels();
 
+    if (statusExpireMs != 0 && (juce::int32) (juce::Time::getMillisecondCounter() - statusExpireMs) >= 0)
+    {
+        // Возвращаем обычную строку: размер видео, если камера работает
+        if (gotFrame)
+            setStatus (loc::Text::live, videoSizeText);
+        else
+            setStatus (loc::Text::none);
+    }
+
     // Звук DAW не приходит: плагин не на мастер-канале или хост не вызывает обработку
     if (recording && ! hostWarned && recordKind != RecordKind::nativeVideo
         && proc.audioSource == 2 && juce::Time::getMillisecondCounter() - recordStartMs > 2000
@@ -756,7 +762,8 @@ void WebcamAudioProcessorEditor::timerCallback()
         if (! gotFrame)
         {
             gotFrame = true;
-            setStatus (loc::Text::live, juce::String (frame.getWidth()) + "x" + juce::String (frame.getHeight()));
+            videoSizeText = juce::String (frame.getWidth()) + "x" + juce::String (frame.getHeight());
+            setStatus (loc::Text::live, videoSizeText);
             adaptToVideoAspect (frame.getWidth(), frame.getHeight());
         }
 
@@ -1200,18 +1207,17 @@ void WebcamAudioProcessorEditor::showIndicatorsMenu()
     });
 }
 
-// Подпись по источнику звука: треугольник Play и "DAW" либо микрофон и "MIC"
-void WebcamAudioProcessorEditor::drawMeterPill (juce::Graphics& g, float alpha) const
+// Подпись по источнику звука: треугольник Play и "DAW" либо микрофон и "MIC". Цвета, шрифт и рамка берутся из темы.
+void WebcamAudioProcessorEditor::drawMeterPill (juce::Graphics& g, float alpha)
 {
     const auto b = getMeterPillBounds().toFloat();
     const bool warn = (audioState == AudioState::noSignal);
     const bool dim = (audioState == AudioState::idle);
     const float contentAlpha = alpha * (dim ? 0.6f : 1.0f);
 
-    g.setColour (juce::Colours::black.withAlpha (0.55f * alpha));
-    g.fillRoundedRectangle (b, 8.0f);
+    look.drawReadout (g, b, alpha);
 
-    const auto fg = (warn ? juce::Colour (0xffffb4b4) : juce::Colours::white).withAlpha (contentAlpha);
+    const auto fg = (warn ? juce::Colour (0xffff6b6b) : look.text).withMultipliedAlpha (contentAlpha);
     g.setColour (fg);
 
     const float cx = b.getX() + 17.0f, cy = b.getCentreY();
@@ -1232,24 +1238,24 @@ void WebcamAudioProcessorEditor::drawMeterPill (juce::Graphics& g, float alpha) 
         g.drawLine (cx - 3.0f, cy + 6.0f, cx + 3.0f, cy + 6.0f, 1.2f);
     }
 
-    g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+    g.setFont (look.font().withHeight (12.0f));
     g.drawText (proc.audioSource == 2 ? "DAW" : "MIC",
                 juce::Rectangle<float> (b.getX() + 30.0f, b.getY(), 36.0f, b.getHeight()),
                 juce::Justification::centredLeft, false);
 
     const float mx = b.getX() + 68.0f, mw = 58.0f, mh = 5.0f;
-    drawLevelBar (g, { mx, cy - 7.0f, mw, mh }, levelL, clipHoldL > 0, contentAlpha);
-    drawLevelBar (g, { mx, cy + 2.0f, mw, mh }, levelR, clipHoldR > 0, contentAlpha);
+    drawLevelBar (g, look, { mx, cy - 7.0f, mw, mh }, levelL, clipHoldL > 0, contentAlpha);
+    drawLevelBar (g, look, { mx, cy + 2.0f, mw, mh }, levelR, clipHoldR > 0, contentAlpha);
 }
 
-void WebcamAudioProcessorEditor::drawWave (juce::Graphics& g, float alpha) const
+void WebcamAudioProcessorEditor::drawWave (juce::Graphics& g, float alpha)
 {
     const float w = (float) getWidth();
     const float centreY = (float) getHeight() - 32.0f;
     const int n = (int) waveHistory.size();
     const float barW = w / (float) n;
 
-    g.setColour (juce::Colours::white.withAlpha (0.35f * alpha));
+    g.setColour (look.accent.withAlpha (0.45f * alpha));
 
     for (int i = 0; i < n; ++i)
     {
@@ -1260,26 +1266,25 @@ void WebcamAudioProcessorEditor::drawWave (juce::Graphics& g, float alpha) const
 }
 
 // Плашка записи: [точка состояния] [мини-метр] [красная точка] REC мм:сс
-void WebcamAudioProcessorEditor::drawRecPill (juce::Graphics& g) const
+void WebcamAudioProcessorEditor::drawRecPill (juce::Graphics& g)
 {
     const int fx = proc.indicatorFlags;
     const auto rec = getRecBounds();
     const auto secs = (int) ((juce::Time::getMillisecondCounter() - recordStartMs) / 1000);
     const float cy = (float) rec.getCentreY();
 
-    g.setColour (juce::Colours::black.withAlpha (0.55f));
-    g.fillRoundedRectangle (rec.toFloat(), 8.0f);
+    look.drawReadout (g, rec.toFloat());
 
     float x = (float) rec.getX() + 10.0f;
 
     if ((fx & kFxStatusDot) != 0)
     {
-        juce::Colour c (0xff8b919b);
+        juce::Colour c = look.text.withAlpha (0.4f);   // ждёт
 
         if (audioState == AudioState::ok)
-            c = juce::Colour (0xff2fbf71);
+            c = look.accent;
         else if (audioState == AudioState::noSignal)
-            c = ((juce::Time::getMillisecondCounter() / 500) % 2 == 0) ? juce::Colour (0xffe5484d) : juce::Colour (0x44e5484d);
+            c = ((juce::Time::getMillisecondCounter() / 500) % 2 == 0) ? juce::Colour (0xffff5a5a) : juce::Colour (0x44ff5a5a);
 
         g.setColour (c);
         g.fillEllipse (x, cy - 4.0f, 8.0f, 8.0f);
@@ -1288,12 +1293,12 @@ void WebcamAudioProcessorEditor::drawRecPill (juce::Graphics& g) const
 
     if ((fx & kFxMiniMeter) != 0)
     {
-        drawLevelBar (g, { x, cy - 6.0f, 54.0f, 4.0f }, levelL, clipHoldL > 0, 1.0f);
-        drawLevelBar (g, { x, cy + 2.0f, 54.0f, 4.0f }, levelR, clipHoldR > 0, 1.0f);
+        drawLevelBar (g, look, { x, cy - 6.0f, 54.0f, 4.0f }, levelL, clipHoldL > 0, 1.0f);
+        drawLevelBar (g, look, { x, cy + 2.0f, 54.0f, 4.0f }, levelR, clipHoldR > 0, 1.0f);
         x += 62.0f;
     }
 
-    // Красная точка; при включённой пульсации размер и яркость следуют за громкостью
+    // Красная точка записи; при включённой пульсации размер и яркость следуют за громкостью
     float dotSize = 10.0f, dotAlpha = 1.0f;
 
     if ((fx & kFxPulse) != 0)
@@ -1303,11 +1308,11 @@ void WebcamAudioProcessorEditor::drawRecPill (juce::Graphics& g) const
         dotAlpha = 0.45f + v * 0.55f;
     }
 
-    g.setColour (juce::Colours::red.withAlpha (dotAlpha));
+    g.setColour (juce::Colour (0xffff3b30).withAlpha (dotAlpha));
     g.fillEllipse (x + 5.0f - dotSize * 0.5f, cy - dotSize * 0.5f, dotSize, dotSize);
 
-    g.setColour (juce::Colours::white);
-    g.setFont (13.0f);
+    g.setColour (look.text);
+    g.setFont (look.font());
     g.drawText (juce::String::formatted ("REC %02d:%02d", secs / 60, secs % 60),
                 rec.withTrimmedLeft ((int) (x - (float) rec.getX()) + 16), juce::Justification::centredLeft, false);
 }
@@ -1386,11 +1391,10 @@ void WebcamAudioProcessorEditor::paint (juce::Graphics& g)
 
         if (bar.getWidth() > 40)
         {
-            g.setColour (juce::Colours::black.withAlpha (0.45f * overlayAlpha));
-            g.fillRoundedRectangle (bar.toFloat(), 8.0f);
+            look.drawReadout (g, bar.toFloat(), overlayAlpha);
 
-            g.setColour (juce::Colours::white.withAlpha (0.9f * overlayAlpha));
-            g.setFont (13.0f);
+            g.setColour (look.text.withMultipliedAlpha (0.95f * overlayAlpha));
+            g.setFont (look.font());
             g.drawText (statusText, bar.reduced (10, 0), juce::Justification::centredLeft, true);
         }
     }

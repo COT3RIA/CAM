@@ -271,6 +271,52 @@ public:
 
     bool isSoft() const { return soft; }
 
+    // Плашка-«табло» для индикаторов поверх видео: у векторных тем это поле как у списков, у картиночных
+    // поле ввода из набора темы (края не растягиваются, тянется только середина).
+    void drawReadout (juce::Graphics& g, juce::Rectangle<float> area, float alpha = 1.0f)
+    {
+        if (soft)
+        {
+            g.setColour (pal.ctrl.withMultipliedAlpha (alpha));
+            g.fillRoundedRectangle (area, 8.0f);
+            g.setColour (pal.border.withMultipliedAlpha (alpha));
+            g.drawRoundedRectangle (area.reduced (0.5f), 8.0f, 1.0f);
+            return;
+        }
+
+        const auto img = image ("input_field");
+
+        if (! img.isValid())
+        {
+            g.setColour (juce::Colour (0xff141414).withMultipliedAlpha (alpha));
+            g.fillRoundedRectangle (area, 4.0f);
+            return;
+        }
+
+        const int iw = img.getWidth(), ih = img.getHeight();
+        const float scale = area.getHeight() / (float) ih;
+        const int capSrc = juce::jmin (iw / 2 - 1, 22);                       // ширина края в пикселях картинки
+        const int capDst = juce::jmin (juce::roundToInt ((float) capSrc * scale), (int) (area.getWidth() * 0.5f));
+        const int x = juce::roundToInt (area.getX()), y = juce::roundToInt (area.getY());
+        const int w = juce::roundToInt (area.getWidth()), h = juce::roundToInt (area.getHeight());
+
+        g.setOpacity (alpha);
+        g.drawImage (img, x, y, capDst, h, 0, 0, capSrc, ih);
+        g.drawImage (img, x + capDst, y, w - 2 * capDst, h, capSrc, 0, iw - 2 * capSrc, ih);
+        g.drawImage (img, x + w - capDst, y, capDst, h, iw - capSrc, 0, capSrc, ih);
+    }
+
+    // Цвета уровня: обычный по цвету темы, яркий на громких пиках, красный (или белый, если тема сама красная) при перегрузке
+    juce::Colour meterColour (float level, bool clipped) const
+    {
+        if (clipped)
+            return accent.getHue() < 0.04f || accent.getHue() > 0.96f ? juce::Colours::white : juce::Colour (0xffe5484d);
+
+        return level > 0.85f ? accent.brighter (0.45f) : accent;
+    }
+
+    juce::Colour meterTrack() const { return text.withAlpha (0.2f); }
+
     // alpha < 1 делает векторную панель полупрозрачной (в CAM она лежит поверх видео)
     void drawPanel (juce::Graphics& g, juce::Rectangle<float> area, float alpha = 1.0f, float radius = 20.0f)
     {

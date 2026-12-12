@@ -78,9 +78,9 @@ private:
     void showIndicatorsMenu();
     bool isMeterPillShown() const;
     juce::Rectangle<int> getMeterPillBounds() const;
-    void drawMeterPill (juce::Graphics&, float alpha) const;
-    void drawWave (juce::Graphics&, float alpha) const;
-    void drawRecPill (juce::Graphics&) const;
+    void drawMeterPill (juce::Graphics&, float alpha);
+    void drawWave (juce::Graphics&, float alpha);
+    void drawRecPill (juce::Graphics&);
     AudioSettings makeAudioSettings() const;
     juce::String resolveProjectName() const;
     juce::String makeUniqueBaseName (const juce::File& folder) const;
@@ -119,6 +119,8 @@ private:
 
     loc::Text statusId = loc::Text::none;
     juce::String statusArg;
+    juce::uint32 statusExpireMs = 0;   // когда временное сообщение должно исчезнуть (0 = не исчезает)
+    juce::String videoSizeText;
     float overlayAlpha = 1.0f;
     juce::uint32 showUntilMs = 0;
 
