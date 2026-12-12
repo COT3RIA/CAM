@@ -88,7 +88,7 @@ namespace
         return kLenses[1]; // неизвестный id (например, из будущей версии): 24 мм
     }
 
-    juce::File getRecordingsFolder()
+    juce::File getDefaultRecordingsFolder()
     {
         return juce::File::getSpecialLocation (juce::File::userMoviesDirectory)
                    .getChildFile ("CAM");
@@ -237,6 +237,7 @@ WebcamAudioProcessorEditor::WebcamAudioProcessorEditor (WebcamAudioProcessor& p)
     topBar.addAndMakeVisible (grainButton);
     topBar.addAndMakeVisible (recordButton);
     topBar.addAndMakeVisible (folderButton);
+    topBar.addAndMakeVisible (chooseFolderButton);
     topBar.addAndMakeVisible (audioBox);
     topBar.addAndMakeVisible (micBox);
     topBar.addAndMakeVisible (modeBox);
@@ -385,7 +386,10 @@ WebcamAudioProcessorEditor::WebcamAudioProcessorEditor (WebcamAudioProcessor& p)
     };
     indicatorsButton.onClick = [this] { showIndicatorsMenu(); };
 
-    folderButton.onClick = []
+    chooseFolderButton.setButtonText (juce::String::fromUTF8 ("\xe2\x80\xa6")); // "…"
+    chooseFolderButton.onClick = [this] { chooseRecordingsFolder(); };
+
+    folderButton.onClick = [this]
     {
         auto folder = getRecordingsFolder();
         folder.createDirectory();
@@ -515,6 +519,7 @@ void WebcamAudioProcessorEditor::updateControlsEnabled()
     const int source = proc.audioSource;
 
     cameraBox.setEnabled (idle);
+    chooseFolderButton.setEnabled (idle);
     audioBox.setEnabled (idle);
     micBox.setEnabled (idle);
     modeBox.setEnabled (idle);
@@ -559,7 +564,7 @@ void WebcamAudioProcessorEditor::updateOverlay()
     const bool hovered = isMouseOver (true)
                           || cameraBox.isPopupActive() || lensBox.isPopupActive()
                           || micBox.isPopupActive() || modeBox.isPopupActive() || audioBox.isPopupActive() || lookBox.isPopupActive() || themeBox.isPopupActive()
-                          || projectEdit.hasKeyboardFocus (true) || indicatorsMenuOpen;
+                          || projectEdit.hasKeyboardFocus (true) || indicatorsMenuOpen || folderDialogOpen;
 
     if (hovered)
         showUntilMs = now + 500;
@@ -845,6 +850,52 @@ void WebcamAudioProcessorEditor::toggleRecording()
         stopRecordingInternal();
         setStatus (loc::Text::saved, recordingInfo);
     }
+}
+
+// Папка записей: выбранная пользователем или Movies/CAM. Если выбранная недоступна, используется Movies/CAM.
+juce::File WebcamAudioProcessorEditor::getRecordingsFolder() const
+{
+    if (proc.recordingsFolder.isNotEmpty())
+    {
+        juce::File custom (proc.recordingsFolder);
+
+        if (custom.isDirectory() || custom.createDirectory().wasOk())
+            return custom;
+    }
+
+    return getDefaultRecordingsFolder();
+}
+
+void WebcamAudioProcessorEditor::chooseRecordingsFolder()
+{
+    if (recording || folderChooser != nullptr)
+        return;
+
+    auto start = getRecordingsFolder();
+    start.createDirectory();
+
+    folderChooser = std::make_unique<juce::FileChooser> (tr (loc::Text::chooseFolderTitle), start);
+    folderDialogOpen = true;
+
+    juce::Component::SafePointer<WebcamAudioProcessorEditor> safe (this);
+
+    folderChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                                [safe] (const juce::FileChooser& chooser)
+    {
+        if (safe == nullptr)
+            return;
+
+        safe->folderDialogOpen = false;
+        const auto result = chooser.getResult();
+        safe->folderChooser.reset();
+
+        if (result != juce::File() && result.isDirectory())
+        {
+            safe->proc.recordingsFolder = result.getFullPathName();
+            safe->setStatus (loc::Text::folderSet, result.getFullPathName());
+            safe->showUntilMs = juce::Time::getMillisecondCounter() + 4000;
+        }
+    });
 }
 
 // Запись стартует и останавливается вместе с Play/Stop в DAW (если включена синхронизация)
@@ -1387,6 +1438,7 @@ void WebcamAudioProcessorEditor::resized()
     items.push_back ({ &grainButton,  80,          false });
     items.push_back ({ &recordButton, 104,         false });
     items.push_back ({ &folderButton, 100,         false });
+    items.push_back ({ &chooseFolderButton, rowHeight, false }); // квадратная кнопка выбора папки
     items.push_back ({ &audioBox,     170,         false });
 
     if (source == 1) items.push_back ({ &micBox,       flexibleMin, true  });

@@ -52,6 +52,7 @@ public:
     juce::String micName;      // пусто = микрофон по умолчанию
     int audioOffsetMs = 0;     // сдвиг звука DAW относительно видео: + позже, - раньше
     bool syncTransport = false; // старт и стоп записи вместе с Play/Stop в DAW
+    juce::String recordingsFolder; // папка для записей (пусто = Movies/CAM)
     juce::String projectName;  // название проекта для имени файла (пусто = определить автоматически)
 
     // Состояние транспорта DAW (обновляется в аудиопотоке, читается окном)

@@ -24,6 +24,8 @@ namespace loc
         X (mirror,             "Mirror", "Зеркало") \
         X (record,             "Record", "Запись") \
         X (stop,               "Stop", "Стоп") \
+        X (chooseFolderTitle,  "Choose the folder for recordings", "Выберите папку для записей") \
+        X (folderSet,          "Recordings folder: %s", "Папка для записей: %s") \
         X (openFolder,         "Open folder", "Папка") \
         X (audioOff,           "Audio: off", "Звук: выкл") \
         X (audioMic,           "Audio: microphone", "Звук: микрофон") \

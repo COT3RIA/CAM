@@ -70,6 +70,8 @@ private:
     void stopRecordingInternal();
     void refreshDisplay();
     void pollTransport();
+    juce::File getRecordingsFolder() const;
+    void chooseRecordingsFolder();
     juce::Image applyLook (const juce::Image& source);
     void reapplyLook();
     void updateLevels();
@@ -110,7 +112,7 @@ private:
     OverlayPanel topBar { look };
     juce::ComboBox cameraBox, lensBox, lookBox, audioBox, micBox, modeBox, themeBox;
     juce::ToggleButton mirrorButton, vignetteButton, grainButton, syncButton;
-    juce::TextButton recordButton, folderButton, langButton, indicatorsButton;
+    juce::TextButton recordButton, folderButton, chooseFolderButton, langButton, indicatorsButton;
     juce::Label offsetLabel;
     juce::Slider offsetSlider;
     juce::TextEditor projectEdit;
@@ -148,6 +150,8 @@ private:
     int64_t lastHostBlocks = 0;
     juce::uint32 lastHostBlockMs = 0;
     bool indicatorsMenuOpen = false;
+    bool folderDialogOpen = false;
+    std::unique_ptr<juce::FileChooser> folderChooser;
     RecordKind recordKind = RecordKind::none;
     juce::uint32 recordStartMs = 0;
     juce::String recordingInfo;

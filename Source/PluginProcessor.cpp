@@ -89,6 +89,7 @@ void WebcamAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     xml.setAttribute ("offsetMs", audioOffsetMs);
     xml.setAttribute ("sync", syncTransport);
     xml.setAttribute ("project", projectName);
+    xml.setAttribute ("folder", recordingsFolder);
     xml.setAttribute ("indicators", indicatorFlags);
     copyXmlToBinary (xml, destData);
 }
@@ -117,6 +118,7 @@ void WebcamAudioProcessor::setStateInformation (const void* data, int sizeInByte
             audioOffsetMs = juce::jlimit (-2000, 2000, xml->getIntAttribute ("offsetMs", 0));
             syncTransport = xml->getBoolAttribute ("sync", false);
             projectName = xml->getStringAttribute ("project");
+            recordingsFolder = xml->getStringAttribute ("folder");
             indicatorFlags = juce::jlimit (0, 31, xml->getIntAttribute ("indicators", 1));
         }
     }
