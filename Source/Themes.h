@@ -57,7 +57,9 @@ public:
         setColour (juce::Slider::textBoxTextColourId, text);
         setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
         setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
-        setColour (juce::PopupMenu::backgroundColourId, soft ? pal.menuBg : juce::Colour (0xff141414));
+        // Векторные темы: фон меню чуть прозрачный (alpha 0.99), тогда JUCE не делает окно меню непрозрачным
+        // и не закрашивает углы вокруг скруглённой плашки. PNG-темы остаются как были.
+        setColour (juce::PopupMenu::backgroundColourId, soft ? pal.menuBg.withAlpha (0.99f) : juce::Colour (0xff141414));
     }
 
     juce::Image image (const juce::String& name)
@@ -162,12 +164,18 @@ public:
         label.setFont (font());
     }
 
+    // Векторные темы: окно меню без системной тени (Windows рисует её по прямоугольнику окна, и она видна в углах)
+    int getMenuWindowFlags() override { return soft ? 0 : LookAndFeel_V4::getMenuWindowFlags(); }
+
     void drawPopupMenuBackground (juce::Graphics& g, int width, int height) override
     {
         if (soft)
         {
+            const juce::Rectangle<float> area (0.0f, 0.0f, (float) width, (float) height);
             g.setColour (pal.menuBg);
-            g.fillRoundedRectangle (0.0f, 0.0f, (float) width, (float) height, 10.0f);
+            g.fillRoundedRectangle (area, 10.0f);
+            g.setColour (pal.border);
+            g.drawRoundedRectangle (area.reduced (0.5f), 10.0f, 1.0f);
             return;
         }
         g.fillAll (juce::Colour (0xff141414));
